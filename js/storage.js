@@ -1,34 +1,38 @@
-const STORAGE_KEY = "substack_print_draft_v1";
+(function (global) {
+  "use strict";
 
-window.StorageManager = {
-  saveDraft(payload) {
+  const STORAGE_KEY = "substack_print_draft_v1";
+
+  function save(data) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        ...payload,
-        savedAt: new Date().toISOString()
-      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       return true;
-    } catch (err) {
-      console.error("Failed to save draft:", err);
+    } catch {
       return false;
     }
-  },
+  }
 
-  loadDraft() {
+  function load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       return raw ? JSON.parse(raw) : null;
-    } catch (err) {
-      console.error("Failed to load draft:", err);
+    } catch {
       return null;
     }
-  },
+  }
 
-  clearDraft() {
+  function clear() {
     try {
       localStorage.removeItem(STORAGE_KEY);
-    } catch (err) {
-      console.error("Failed to clear draft:", err);
+      return true;
+    } catch {
+      return false;
     }
   }
-};
+
+  global.StorageModule = {
+    save,
+    load,
+    clear,
+  };
+})(window);
