@@ -1,76 +1,115 @@
-window.ArticleParser = {
-  escapeHtml(text) {
-    const div = document.createElement("div");
-    div.textContent = text;
-    return div.innerHTML;
-  },
+(function (global) {
+  "use strict";
 
-  sanitizeFragment(html) {
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    doc.querySelectorAll("script, style, iframe, object, embed, noscript, form, input, button").forEach((el) => {
-      el.remove();
+  function formatDate() {
+    return new Date().toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+  }
+
+  function escapeHtml(value) {
+    return String(value ?? "")
+      .replaceAll("&", "&")
+      .replaceAll("<", "<")
+      .replaceAll(">", ">")
+      .replaceAll('"', """);
+  }
+
+  function sanitizeFragment(container) {
+    container
+      .querySelectorAll("script, style, iframe, noscript, form, button, input")
+      .forEach((el) => el.remove());
+
+    container.querySelectorAll("[style]").forEach((el) => {
+      if (el.tagName !== "IMG") {
+        el.removeAttribute("style");
+      }
     });
 
-    doc.querySelectorAll("*").forEach((el) => {
-      [...el.attributes].forEach((attr) => {
-        const name = attr.name.toLowerCase();
-        const value = attr.value.trim().toLowerCase();
-        if (name.startsWith("on") || ((name === "href" || name === "src") && value.startsWith("javascript:"))) {
-          el.removeAttribute(attr.name);
-        }
-      });
+    container.querySelectorAll("img").forEach((img) => {
+      img.removeAttribute("loading");
+      img.removeAttribute("srcset");
+      img.setAttribute("referrerpolicy", "no-referrer");
     });
 
-    return doc.body.innerHTML;
-  },
+    return container.innerHTML.trim();
+  }
 
-  parseHtml(html, fallbackUrl = "") {
-    const doc = new DOMParser().parseFromString(html, "text/html");
+  function parseArticle(html, sourceUrl) {
+    const raw = String(html || "").trim();
+    if (!raw) {
+      return {
+        title: "Untitled Article",
+        author: "By Author Name",
+        date: formatDate(),
+        bodyHtml: "<p>No article content was found.</p>",
+      };
+    }
 
-    if (typeof window.Readability === "function") {
+    const looksLikeHtml = /<[a-z][\s\S]*>/i.test(raw);
+    if (!looksLikeHtml) {
+      const paragraphs = raw
+        .split(/\n{2,}/)
+        .map((block) => block.trim())
+        .filter(Boolean)
+        .map((block) => `<p>${escapeHtml(block).replaceAll("\n", "<br />")}</p>`)
+        .join("");
+
+      return {
+        title: "Pasted Newsletter Edition",
+        author: "By Author Name",
+        date: formatDate(),
+        bodyHtml: paragraphs || `<p>${escapeHtml(raw)}</p>`,
+      };
+    }
+
+    const doc = new DOMParser().parseFromString(raw, "text/html");
+    if (sourceUrl) {
+      const base = doc.createElement("base");
+      base.href = sourceUrl;
+      doc.head.prepend(base);
+    }
+
+    if (typeof global.Readability === "function") {
       try {
-        const reader = new window.Readability(doc.cloneNode(true));
-        const article = reader.parse();
+        const clone = doc.cloneNode(true);
+        const article = new global.Readability(clone).parse();
         if (article && article.content) {
+          const holder = document.createElement("div");
+          holder.innerHTML = article.content;
           return {
-            title: article.title || "Untitled Article",
-            author: article.byline ? `By ${article.byline.replace(/^by\s+/i, "")}` : "By Author",
-            date: new Date().toLocaleDateString(undefined, { dateStyle: "long" }),
-            bodyHtml: this.sanitizeFragment(article.content),
-            sourceUrl: fallbackUrl
+            title: (article.title || doc.title || "Untitled Article").trim(),
+            author: (article.byline || "By Author Name").trim(),
+            date: formatDate(),
+            bodyHtml: sanitizeFragment(holder),
           };
         }
-      } catch (err) {
-        console.warn("Readability fallback:", err);
+      } catch {
+        // Fall through to DOM extraction
       }
     }
 
-    return this.parsePlainText(doc.body ? doc.body.innerText : html, fallbackUrl);
-  },
+    const sourceNode =
+      doc.querySelector("article .body, article, main, .post-content") || doc.body;
+    const holder = document.createElement("div");
+    holder.innerHTML = sourceNode ? sourceNode.innerHTML : raw;
 
-  parsePlainText(rawText, sourceUrl = "") {
-    const cleaned = (rawText || "").replace(/\r\n/g, "\n").trim();
-    const blocks = cleaned ? cleaned.split(/\n{2,}/) : ["Paste article content to begin."];
-
-    const firstLine = blocks[0].split("\n")[0];
-    const hasTitle = blocks.length > 1 && firstLine.length < 140;
-    const title = hasTitle ? firstLine : "Imported Newsletter Issue";
-    const paragraphs = hasTitle ? blocks.slice(1) : blocks;
-
-    const bodyHtml = paragraphs
-      .map((block, idx) => {
-        const lines = block.split("\n").map((l) => this.escapeHtml(l.trim())).filter(Boolean);
-        const cls = idx === 0 ? ' class="drop-cap"' : "";
-        return `<p${cls}>${lines.join("<br />")}</p>`;
-      })
-      .join("\n");
+    const heading =
+      doc.querySelector("h1.post-title, article h1, h1")?.textContent?.trim() ||
+      doc.title?.trim() ||
+      "Untitled Article";
 
     return {
-      title,
-      author: "By Author",
-      date: new Date().toLocaleDateString(undefined, { dateStyle: "long" }),
-      bodyHtml,
-      sourceUrl
+      title: heading,
+      author: "By Author Name",
+      date: formatDate(),
+      bodyHtml: sanitizeFragment(holder),
     };
   }
-};
+
+  global.Parser = {
+    parseArticle,
+  };
+})(window);
