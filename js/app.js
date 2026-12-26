@@ -1,224 +1,175 @@
-(() => {
-  const $ = (id) => document.getElementById(id);
+import { Fetcher, normalizeSubstackUrl } from "./fetcher.js";
 
-  const els = {
-    fetchForm: $("fetch-form"),
-    urlInput: $("substack-url"),
-    fetchBtn: $("fetch-btn"),
-    pasteModalBtn: $("paste-modal-btn"),
-    pasteModal: $("paste-modal"),
-    closeModalBtn: $("close-modal-btn"),
-    cancelPasteBtn: $("cancel-paste-btn"),
-    applyPasteBtn: $("apply-paste-btn"),
-    pasteInput: $("paste-input"),
-    saveDraftBtn: $("save-draft-btn"),
-    resetBtn: $("reset-btn"),
-    downloadPdfBtn: $("download-pdf-btn"),
-    printBtn: $("print-btn"),
-    mastheadInput: $("masthead-input"),
-    columnSelect: $("column-select"),
-    fontSelect: $("font-select"),
-    paperSelect: $("paper-select"),
-    fontSizeRange: $("font-size-range"),
-    fontSizeValue: $("font-size-value"),
-    toggleImagesBtn: $("toggle-images-btn"),
-    undoBtn: $("undo-btn"),
-    statusBar: $("status-bar"),
-    newspaper: $("newspaper"),
-    mastheadTitle: $("masthead-title"),
-    articleTitle: $("article-title"),
-    articleAuthor: $("article-author"),
-    articleDate: $("article-date"),
-    articleBody: $("article-body")
+const STORAGE_KEY = "substack_newspaper_state_v1";
+
+const els = {
+  urlInput: document.querySelector("#substack-url"),
+  loadBtn: document.querySelector("#load-article-btn"),
+  pasteInput: document.querySelector("#paste-html-input"),
+  applyPasteBtn: document.querySelector("#apply-paste-btn"),
+  status: document.querySelector("#status-message"),
+  paper: document.querySelector("#newspaper-content"),
+  columnsSelect: document.querySelector("#column-count"),
+  printBtn: document.querySelector("#print-btn"),
+  pdfBtn: document.querySelector("#export-pdf-btn"),
+};
+
+function setStatus(message, isError = false) {
+  if (!els.status) return;
+  els.status.textContent = message;
+  els.status.dataset.state = isError ? "error" : "info";
+}
+
+function saveState(state) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Ignore storage quota/private-mode errors
+  }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function extractArticleFromHtml(html, sourceUrl = "https://substack.com") {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(html, "text/html");
+
+  const base = doc.createElement("base");
+  base.href = sourceUrl;
+  doc.head.prepend(base);
+
+  if (typeof window.Readability === "function") {
+    const reader = new window.Readability(doc);
+    const article = reader.parse();
+    if (article?.content) {
+      return {
+        title: article.title || "Untitled Edition",
+        byline: article.byline || "",
+        contentHtml: article.content,
+      };
+    }
+  }
+
+  const fallbackBody =
+    doc.querySelector("article") || doc.querySelector("main") || doc.body;
+  return {
+    title: doc.title || "Untitled Edition",
+    byline: "",
+    contentHtml: fallbackBody ? fallbackBody.innerHTML : html,
   };
+}
 
-  const initialBodyHtml = els.articleBody.innerHTML;
+function renderEdition({ title, byline, contentHtml, columns = 3 }) {
+  if (!els.paper) return;
 
-  function setStatus(message, isError = false) {
-    els.statusBar.textContent = message;
-    els.statusBar.classList.toggle("is-error", isError);
+  els.paper.style.columnCount = String(columns);
+  els.paper.innerHTML = `
+    <header class="edition-header">
+      <h1 contenteditable="true">${escapeHtml(title)}</h1>
+      ${byline ? `<p class="byline" contenteditable="true">${escapeHtml(byline)}</p>` : ""}
+    </header>
+    <section class="edition-body" contenteditable="true">${contentHtml}</section>
+  `;
+
+  saveState({ title, byline, contentHtml, columns });
+}
+
+function escapeHtml(str) {
+  return String(str)
+    .replaceAll("&", "&")
+    .replaceAll("<", "<")
+    .replaceAll(">", ">")
+    .replaceAll('"', """);
+}
+
+async function handleLoadFromUrl() {
+  const rawUrl = els.urlInput?.value || "";
+  try {
+    const cleanUrl = normalizeSubstackUrl(rawUrl);
+    setStatus("Fetching article via proxy...");
+    const html = await Fetcher.fetchHtml(cleanUrl);
+    const columns = Number(els.columnsSelect?.value || 3);
+    const parsed = extractArticleFromHtml(html, cleanUrl);
+    renderEdition({ ...parsed, columns });
+    setStatus("Article loaded into newspaper layout.");
+  } catch (err) {
+    setStatus(
+      `${err?.message || "Failed to load article."} Use Paste HTML/Text below to continue.`,
+      true
+    );
+  }
+}
+
+function handleApplyPastedHtml() {
+  const rawPaste = (els.pasteInput?.value || "").trim();
+  if (!rawPaste) {
+    setStatus("Paste HTML or article text first.", true);
+    return;
   }
 
-  function openModal() {
-    els.pasteModal.hidden = false;
-    els.pasteInput.focus();
+  const looksLikeHtml = /<[a-z][\s\S]*>/i.test(rawPaste);
+  const columns = Number(els.columnsSelect?.value || 3);
+  const parsed = looksLikeHtml
+    ? extractArticleFromHtml(rawPaste)
+    : {
+        title: "Pasted Edition",
+        byline: "",
+        contentHtml: rawPaste
+          .split(/\n{2,}/)
+          .map((p) => `<p>${escapeHtml(p.trim())}</p>`)
+          .join(""),
+      };
+
+  renderEdition({ ...parsed, columns });
+  setStatus("Pasted content applied to newspaper layout.");
+}
+
+function handleExportPdf() {
+  if (!els.paper) return;
+  if (typeof window.html2pdf === "function") {
+    window
+      .html2pdf()
+      .set({
+        margin: 10,
+        filename: "substack-newspaper.pdf",
+        image: { type: "jpeg", quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: true },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      })
+      .from(els.paper)
+      .save();
+  } else {
+    window.print();
+  }
+}
+
+function init() {
+  const saved = loadState();
+  if (saved?.contentHtml) {
+    if (els.columnsSelect && saved.columns) {
+      els.columnsSelect.value = String(saved.columns);
+    }
+    renderEdition(saved);
   }
 
-  function closeModal() {
-    els.pasteModal.hidden = true;
-  }
-
-  function saveCurrentDraft(showMessage = true) {
-    const ok = window.StorageManager.saveDraft({
-      ...window.NewspaperEditor.snapshot(),
-      columns: els.columnSelect.value,
-      font: els.fontSelect.value,
-      paper: els.paperSelect.value,
-      fontSize: els.fontSizeRange.value
-    });
-    if (showMessage) {
-      setStatus(ok ? "Draft saved locally in this browser." : "Could not save draft.", !ok);
-    }
-  }
-
-  window.NewspaperEditor.init({
-    newspaperEl: els.newspaper,
-    mastheadTitleEl: els.mastheadTitle,
-    articleTitleEl: els.articleTitle,
-    articleAuthorEl: els.articleAuthor,
-    articleDateEl: els.articleDate,
-    articleBodyEl: els.articleBody
-  });
-
-  // Restore draft if present
-  const saved = window.StorageManager.loadDraft();
-  if (saved) {
-    if (saved.masthead) {
-      els.mastheadInput.value = saved.masthead;
-      window.NewspaperEditor.setMasthead(saved.masthead);
-    }
-    if (saved.columns) {
-      els.columnSelect.value = saved.columns;
-      window.NewspaperEditor.setColumns(saved.columns);
-    }
-    if (saved.font) {
-      els.fontSelect.value = saved.font;
-      window.NewspaperEditor.setFont(saved.font);
-    }
-    if (saved.paper) {
-      els.paperSelect.value = saved.paper;
-      window.NewspaperEditor.setPaper(saved.paper);
-    }
-    if (saved.fontSize) {
-      els.fontSizeRange.value = saved.fontSize;
-      els.fontSizeValue.textContent = `${saved.fontSize}px`;
-      window.NewspaperEditor.setFontSize(saved.fontSize);
-    }
-    window.NewspaperEditor.applyArticle(saved);
-    window.NewspaperEditor.toggleImages(Boolean(saved.hideImages));
-    setStatus("Restored saved draft from local storage.");
-  }
-
-  // Fetch URL
-  els.fetchForm.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const url = els.urlInput.value.trim();
-    if (!url) return setStatus("Enter a Substack URL first.", true);
-
-    els.fetchBtn.disabled = true;
-    setStatus("Fetching article...");
-    try {
-      const html = await window.ArticleFetcher.fetchHtml(url);
-      const parsed = window.ArticleParser.parseHtml(html, url);
-      window.NewspaperEditor.applyArticle(parsed);
-      saveCurrentDraft(false);
-      setStatus(`Loaded "${parsed.title}". Ready to edit.`);
-    } catch (err) {
-      setStatus(err.message || "Failed to fetch URL.", true);
-    } finally {
-      els.fetchBtn.disabled = false;
+  els.loadBtn?.addEventListener("click", handleLoadFromUrl);
+  els.applyPasteBtn?.addEventListener("click", handleApplyPastedHtml);
+  els.columnsSelect?.addEventListener("change", () => {
+    const current = loadState();
+    if (current) {
+      current.columns = Number(els.columnsSelect.value || 3);
+      renderEdition(current);
     }
   });
+  els.printBtn?.addEventListener("click", () => window.print());
+  els.pdfBtn?.addEventListener("click", handleExportPdf);
+}
 
-  // Paste modal
-  els.pasteModalBtn.addEventListener("click", openModal);
-  els.closeModalBtn.addEventListener("click", closeModal);
-  els.cancelPasteBtn.addEventListener("click", closeModal);
-  els.pasteModal.addEventListener("click", (e) => {
-    if (e.target.hasAttribute("data-close-modal")) closeModal();
-  });
-
-  els.applyPasteBtn.addEventListener("click", () => {
-    const raw = els.pasteInput.value.trim();
-    if (!raw) return setStatus("Paste some HTML or text before applying.", true);
-
-    const looksLikeHtml = /<\/?[a-z][\s\S]*>/i.test(raw);
-    const parsed = looksLikeHtml
-      ? window.ArticleParser.parseHtml(raw)
-      : window.ArticleParser.parsePlainText(raw);
-
-    window.NewspaperEditor.applyArticle(parsed);
-    saveCurrentDraft(false);
-    closeModal();
-    setStatus(`Formatted "${parsed.title}". Click any section to edit.`);
-  });
-
-  // Layout controls
-  els.mastheadInput.addEventListener("input", () => {
-    window.NewspaperEditor.setMasthead(els.mastheadInput.value);
-  });
-
-  els.columnSelect.addEventListener("change", () => {
-    window.NewspaperEditor.setColumns(els.columnSelect.value);
-  });
-
-  els.fontSelect.addEventListener("change", () => {
-    window.NewspaperEditor.setFont(els.fontSelect.value);
-  });
-
-  els.paperSelect.addEventListener("change", () => {
-    window.NewspaperEditor.setPaper(els.paperSelect.value);
-  });
-
-  els.fontSizeRange.addEventListener("input", () => {
-    const val = els.fontSizeRange.value;
-    els.fontSizeValue.textContent = `${val}px`;
-    window.NewspaperEditor.setFontSize(val);
-  });
-
-  // Formatting buttons
-  document.querySelectorAll(".tool-btn[data-cmd]").forEach((btn) => {
-    btn.addEventListener("click", () => window.NewspaperEditor.exec(btn.dataset.cmd));
-  });
-
-  els.toggleImagesBtn.addEventListener("click", () => {
-    const hidden = window.NewspaperEditor.toggleImages();
-    setStatus(hidden ? "Images hidden for print." : "Images shown.");
-  });
-
-  els.undoBtn.addEventListener("click", () => window.NewspaperEditor.undo());
-
-  // Draft & reset
-  els.saveDraftBtn.addEventListener("click", () => saveCurrentDraft(true));
-
-  els.resetBtn.addEventListener("click", () => {
-    window.StorageManager.clearDraft();
-    els.mastheadInput.value = "THE DAILY DISPATCH";
-    window.NewspaperEditor.setMasthead("THE DAILY DISPATCH");
-    window.NewspaperEditor.applyArticle({
-      title: "Your Editable Substack Newspaper Layout",
-      author: "By Author Name",
-      date: "December 26, 2026",
-      bodyHtml: initialBodyHtml
-    });
-    window.NewspaperEditor.toggleImages(false);
-    setStatus("Reset to starter template and cleared saved draft.");
-  });
-
-  // Export
-  els.printBtn.addEventListener("click", () => window.ArticleExporter.printPaper());
-
-  els.downloadPdfBtn.addEventListener("click", async () => {
-    els.downloadPdfBtn.disabled = true;
-    setStatus("Generating PDF...");
-    try {
-      const slug = (els.articleTitle.textContent || "newspaper")
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-|-$/g, "");
-      await window.ArticleExporter.downloadPdf(els.newspaper, els.paperSelect.value, `${slug || "newspaper"}.pdf`);
-      setStatus("PDF download started.");
-    } catch (err) {
-      setStatus("PDF export failed; try Print → Save as PDF.", true);
-    } finally {
-      els.downloadPdfBtn.disabled = false;
-    }
-  });
-
-  // Autosave on edits (debounced)
-  let saveTimer;
-  els.newspaper.addEventListener("input", () => {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => saveCurrentDraft(false), 600);
-  });
-})();
+init();
