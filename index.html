@@ -3,247 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Substack Press</title>
-    <style>
-      :root {
-        --bg: #0f1115;
-        --panel: #171a21;
-        --panel-border: #282d38;
-        --sheet: #ffffff;
-        --ink: #14161a;
-        --text: #e6e9ef;
-        --muted: #9aa3b2;
-        --accent: #3b82f6;
-        --danger: #f87171;
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      body {
-        margin: 0;
-        background: var(--bg);
-        color: var(--text);
-        font-family: Inter, system-ui, -apple-system, sans-serif;
-        line-height: 1.6;
-      }
-
-      .topbar {
-        position: sticky;
-        top: 0;
-        z-index: 20;
-        background: rgba(23, 26, 33, 0.92);
-        backdrop-filter: blur(10px);
-        border-bottom: 1px solid var(--panel-border);
-        padding: 0.75rem 1rem;
-      }
-
-      .topbar-row {
-        max-width: 1160px;
-        margin: 0 auto;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.55rem;
-        align-items: center;
-      }
-
-      .brand {
-        font-weight: 700;
-        letter-spacing: -0.01em;
-        margin-right: 0.35rem;
-        white-space: nowrap;
-      }
-
-      .topbar input[type="url"],
-      .topbar select,
-      .topbar button {
-        font: inherit;
-        font-size: 0.9rem;
-        border-radius: 8px;
-        border: 1px solid var(--panel-border);
-        background: var(--bg);
-        color: var(--text);
-        padding: 0.5rem 0.7rem;
-      }
-
-      .topbar input[type="url"] {
-        flex: 1 1 280px;
-        min-width: 190px;
-      }
-
-      .topbar input[type="url"]:focus,
-      .topbar select:focus {
-        outline: none;
-        border-color: var(--accent);
-      }
-
-      .topbar button {
-        cursor: pointer;
-        font-weight: 600;
-        background: var(--panel);
-      }
-
-      .topbar button.primary {
-        background: var(--accent);
-        border-color: var(--accent);
-        color: #fff;
-      }
-
-      .status {
-        max-width: 1160px;
-        margin: 0.45rem auto 0;
-        font-size: 0.82rem;
-        color: var(--muted);
-      }
-
-      .status[data-state="error"] {
-        color: var(--danger);
-      }
-
-      .container {
-        max-width: 1160px;
-        margin: 1.25rem auto 3rem;
-        padding: 0 1rem;
-        display: grid;
-        gap: 1rem;
-      }
-
-      .fallback-panel {
-        background: var(--panel);
-        border: 1px solid var(--panel-border);
-        border-radius: 10px;
-        padding: 0.8rem 1rem;
-      }
-
-      .fallback-panel summary {
-        cursor: pointer;
-        font-size: 0.9rem;
-        font-weight: 600;
-        color: var(--muted);
-      }
-
-      .fallback-panel textarea {
-        width: 100%;
-        min-height: 130px;
-        margin-top: 0.7rem;
-        border-radius: 8px;
-        border: 1px solid var(--panel-border);
-        background: var(--bg);
-        color: var(--text);
-        padding: 0.65rem;
-        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-        font-size: 0.82rem;
-      }
-
-      .fallback-actions {
-        margin-top: 0.55rem;
-        display: flex;
-        justify-content: flex-end;
-      }
-
-      .fallback-actions button {
-        font: inherit;
-        font-size: 0.85rem;
-        font-weight: 600;
-        padding: 0.45rem 0.85rem;
-        border-radius: 8px;
-        border: none;
-        background: var(--accent);
-        color: #fff;
-        cursor: pointer;
-      }
-
-      .sheet {
-        background: var(--sheet);
-        color: var(--ink);
-        border-radius: 12px;
-        padding: clamp(1.4rem, 3.5vw, 2.75rem);
-        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
-      }
-
-      #newspaper-content {
-        column-count: 3;
-        column-gap: 2.25rem;
-        column-rule: 1px solid #e5e7eb;
-        font-family: Georgia, "Times New Roman", serif;
-      }
-
-      #newspaper-content .edition-header {
-        column-span: all;
-        border-bottom: 1px solid #d1d5db;
-        padding-bottom: 0.85rem;
-        margin-bottom: 1.35rem;
-      }
-
-      #newspaper-content h1 {
-        margin: 0 0 0.35rem;
-        font-size: clamp(1.6rem, 3.2vw, 2.4rem);
-        line-height: 1.15;
-        letter-spacing: -0.02em;
-      }
-
-      #newspaper-content .byline {
-        margin: 0;
-        color: #4b5563;
-        font-size: 0.95rem;
-      }
-
-      #newspaper-content .edition-body img {
-        max-width: 100%;
-        height: auto;
-        border-radius: 6px;
-        margin: 0.75rem 0;
-      }
-
-      #newspaper-content .edition-body p {
-        margin: 0 0 0.9rem;
-        break-inside: avoid;
-      }
-
-      .empty-state {
-        column-span: all;
-        text-align: center;
-        color: #6b7280;
-        font-family: Inter, system-ui, sans-serif;
-        padding: 3rem 1rem;
-      }
-
-      @media (max-width: 840px) {
-        #newspaper-content {
-          column-count: 1;
-          column-rule: none;
-        }
-      }
-
-      @media print {
-        body {
-          background: #fff;
-        }
-
-        .topbar,
-        .fallback-panel {
-          display: none !important;
-        }
-
-        .container {
-          margin: 0;
-          padding: 0;
-          max-width: none;
-        }
-
-        .sheet {
-          border-radius: 0;
-          box-shadow: none;
-          padding: 0;
-        }
-      }
-    </style>
+    <title>Substack Newspaper Edition</title>
+    <link rel="stylesheet" href="./css/app.css" />
+    <link rel="stylesheet" href="./css/newspaper.css" />
+    <link rel="stylesheet" href="./css/print.css" media="print" />
   </head>
   <body>
-    <header class="topbar">
-      <div class="topbar-row">
-        <span class="brand">Substack Press</span>
+    <header class="toolbar">
+      <div class="toolbar-inner">
         <input
           id="substack-url"
           type="url"
@@ -252,42 +19,47 @@
         />
         <button id="load-article-btn" class="primary" type="button">Load</button>
 
+        <label for="column-count">Columns</label>
         <select id="column-count" aria-label="Column count">
-          <option value="1">1 Col</option>
-          <option value="2">2 Col</option>
-          <option value="3" selected>3 Col</option>
-          <option value="4">4 Col</option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3" selected>3</option>
+          <option value="4">4</option>
         </select>
 
         <button id="print-btn" type="button">Print</button>
-        <button id="export-pdf-btn" type="button">PDF</button>
+        <button id="export-pdf-btn" type="button">Download PDF</button>
       </div>
-      <div id="status-message" class="status" data-state="info">
-        Paste a publication /p/ URL to fetch, or open HTML/Text fallback.
+      <div id="status-message" class="status-bar" data-state="info">
+        Ready. Enter a publication /p/ URL or use Paste HTML/Text below.
       </div>
     </header>
 
-    <main class="container">
+    <main class="workspace">
       <details class="fallback-panel">
-        <summary>HTML / Text Fallback</summary>
+        <summary>Paste HTML / Text (Fallback for Reader links or bot blocks)</summary>
         <textarea
           id="paste-html-input"
-          placeholder="Paste article HTML or plain text..."
+          placeholder="Paste copied Substack HTML source or plain article paragraphs here..."
         ></textarea>
         <div class="fallback-actions">
-          <button id="apply-paste-btn" type="button">Apply</button>
+          <button id="apply-paste-btn" type="button">Apply Pasted Content</button>
         </div>
       </details>
 
-      <section class="sheet">
+      <article class="newspaper-sheet">
+        <div class="masthead">
+          <p class="masthead-title">The Substack Gazette</p>
+        </div>
         <div id="newspaper-content">
-          <div class="empty-state">
-            No article loaded yet. Enter a Substack URL above or paste HTML/Text.
+          <div class="placeholder-copy">
+            Load a direct Substack post URL above or paste HTML/Text to format it into an editable broadsheet.
           </div>
         </div>
-      </section>
+      </article>
     </main>
 
+    <!-- Readability.js and html2pdf.js must load before js/app.js -->
     <script src="https://cdn.jsdelivr.net/npm/@mozilla/readability@0.5.0/Readability.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js"></script>
     <script type="module" src="./js/app.js"></script>
