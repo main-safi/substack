@@ -48,10 +48,10 @@
 
   function escapeHtml(value) {
     return String(value ?? "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;")
-      .replaceAll('"', "&quot;");
+      .replaceAll("&", "&")
+      .replaceAll("<", "<")
+      .replaceAll(">", ">")
+      .replaceAll('"', """);
   }
 
   function getStorageApi() {
@@ -63,7 +63,7 @@
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
         } catch {
-          // Ignore quota/private mode errors
+          // Ignore quota or private-mode errors
         }
       },
       load() {
@@ -187,8 +187,7 @@
     };
   }
 
-  async function handleFetchSubmit(event) {
-    event.preventDefault();
+  async function runFetch() {
     const rawUrl = els.urlInput?.value || "";
 
     try {
@@ -219,6 +218,15 @@
     } finally {
       if (els.fetchBtn) els.fetchBtn.disabled = false;
     }
+  }
+
+  function handleFetchSubmit(event) {
+    if (event) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+    runFetch();
+    return false;
   }
 
   function openPasteModal() {
@@ -318,6 +326,10 @@
 
   function bindEvents() {
     els.fetchForm?.addEventListener("submit", handleFetchSubmit);
+    els.fetchBtn?.addEventListener("click", (event) => {
+      event.preventDefault();
+      runFetch();
+    });
 
     els.pasteModalBtn?.addEventListener("click", openPasteModal);
     els.closeModalBtn?.addEventListener("click", closePasteModal);
@@ -376,11 +388,18 @@
     }
 
     if (global.Editor && typeof global.Editor.init === "function") {
-      global.Editor.init({ newspaper: els.newspaper, onChange: () => getStorageApi().save(collectState()) });
+      global.Editor.init({
+        newspaper: els.newspaper,
+        onChange: () => getStorageApi().save(collectState()),
+      });
     }
 
     bindEvents();
   }
 
-  global.addEventListener("DOMContentLoaded", init);
+  if (document.readyState === "loading") {
+    global.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
 })(window);
