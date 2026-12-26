@@ -66,11 +66,20 @@ export async function fetchSubstackHtml(rawUrl) {
     const data = await res.json();
     if (data?.ok && !data?.html) {
       throw new Error(
-        'Proxy is still returning the {"ok":true} test handler. Redeploy substack-proxxy.'
+        'Proxy is still returning the {"ok":true} test response. Redeploy substack-proxxy.'
       );
     }
     return data?.html ?? "";
   }
 
   return res.text();
+}
+
+export const Fetcher = {
+  normalizeUrl: normalizeSubstackUrl,
+  fetchHtml: fetchSubstackHtml,
+};
+
+if (typeof window !== "undefined") {
+  window.Fetcher = Fetcher;
 }
