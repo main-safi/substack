@@ -1,6 +1,6 @@
 // Set this to your deployed Vercel/Netlify/Cloudflare Worker proxy URL if you add one.
 // Example: "https://your-proxy.vercel.app/api/fetch-article"
-const PROXY_ENDPOINT = "";
+const PROXY_ENDPOINT = "https://substack-proxxy.vercel.app/api/fetch-article";
 
 window.ArticleFetcher = {
   async fetchHtml(url) {
