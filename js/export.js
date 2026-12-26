@@ -1,42 +1,44 @@
-window.ArticleExporter = {
-  printPaper() {
-    window.print();
-  },
+(function (global) {
+  "use strict";
 
-  async downloadPdf(newspaperEl, paperSize = "letter", filename = "substack-newspaper.pdf") {
-    if (typeof window.html2pdf !== "function") {
-      window.print();
+  function printEdition() {
+    global.print();
+  }
+
+  function exportPdf(element, state) {
+    const target = element || document.querySelector("#newspaper");
+    if (!target) {
+      global.print();
       return;
     }
 
-    const wasHidden = newspaperEl.classList.contains("hide-images");
-    const clone = newspaperEl.cloneNode(true);
-    clone.querySelectorAll(".no-print").forEach((n) => n.remove());
+    if (typeof global.html2pdf === "function") {
+      const paperSize = state?.paper === "a4" ? "a4" : "letter";
+      const slug = String(state?.title || "substack-print")
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 50) || "substack-print";
 
-    const wrapper = document.createElement("div");
-    wrapper.style.position = "fixed";
-    wrapper.style.left = "-9999px";
-    wrapper.style.top = "0";
-    wrapper.style.background = "#ffffff";
-    clone.style.boxShadow = "none";
-    clone.style.border = "0";
-    if (wasHidden) clone.classList.add("hide-images");
-
-    wrapper.appendChild(clone);
-    document.body.appendChild(wrapper);
-
-    const opt = {
-      margin: [10, 10, 10, 10],
-      filename,
-      image: { type: "jpeg", quality: 0.95 },
-      html2canvas: { scale: 2, useCORS: true },
-      jsPDF: { unit: "mm", format: paperSize === "a4" ? "a4" : "letter", orientation: "portrait" }
-    };
-
-    try {
-      await window.html2pdf().set(opt).from(clone).save();
-    } finally {
-      wrapper.remove();
+      global
+        .html2pdf()
+        .set({
+          margin: 10,
+          filename: `${slug}.pdf`,
+          image: { type: "jpeg", quality: 0.95 },
+          html2canvas: { scale: 2, useCORS: true },
+          jsPDF: { unit: "mm", format: paperSize, orientation: "portrait" },
+        })
+        .from(target)
+        .save();
+      return;
     }
+
+    global.print();
   }
-};
+
+  global.Exporter = {
+    printEdition,
+    exportPdf,
+  };
+})(window);
