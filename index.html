@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Substack Print Editor</title>
+
+  <link rel="stylesheet" href="css/app.css" />
+  <link rel="stylesheet" href="css/newspaper.css" />
+  <link rel="stylesheet" href="css/print.css" />
+
+  <!-- Optional CDNs (or swap for local ./lib/ copies) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/@mozilla/readability@0.5.0/Readability.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js"></script>
+
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/fetcher.js"></script>
+  <script defer src="js/parser.js"></script>
+  <script defer src="js/editor.js"></script>
+  <script defer src="js/export.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <header class="app-toolbar no-print" aria-label="Editor toolbar">
+    <div class="toolbar-row">
+      <div class="brand">
+        <span class="brand-mark">SP</span>
+        <span class="brand-name">Substack Print</span>
+      </div>
+
+      <form id="fetch-form" class="url-group" autocomplete="off">
+        <input
+          id="substack-url"
+          type="url"
+          placeholder="Paste Substack URL (https://...substack.com/p/...)"
+          aria-label="Substack article URL"
+        />
+        <button type="submit" id="fetch-btn" class="btn btn-primary">Load</button>
+      </form>
+
+      <div class="action-group">
+        <button type="button" id="paste-modal-btn" class="btn">Paste HTML/Text</button>
+        <button type="button" id="save-draft-btn" class="btn">Save Draft</button>
+        <button type="button" id="reset-btn" class="btn btn-ghost">Reset</button>
+        <button type="button" id="download-pdf-btn" class="btn">Download PDF</button>
+        <button type="button" id="print-btn" class="btn btn-accent">Print</button>
+      </div>
+    </div>
+
+    <div class="toolbar-row format-row">
+      <div class="control-group">
+        <label for="masthead-input">Masthead</label>
+        <input id="masthead-input" type="text" value="THE DAILY DISPATCH" />
+      </div>
+
+      <div class="control-group">
+        <label for="column-select">Columns</label>
+        <select id="column-select">
+          <option value="1">1 Column</option>
+          <option value="2" selected>2 Columns</option>
+          <option value="3">3 Columns</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="font-select">Typeface</label>
+        <select id="font-select">
+          <option value="serif" selected>Editorial Serif</option>
+          <option value="classic">Broadsheet Classic</option>
+          <option value="sans">Clean Sans</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="paper-select">Paper</label>
+        <select id="paper-select">
+          <option value="letter" selected>US Letter</option>
+          <option value="a4">A4</option>
+        </select>
+      </div>
+
+      <div class="control-group">
+        <label for="font-size-range">Size</label>
+        <input id="font-size-range" type="range" min="13" max="20" value="16" />
+        <span id="font-size-value">16px</span>
+      </div>
+
+      <div class="rich-buttons" role="group" aria-label="Text formatting">
+        <button type="button" class="tool-btn" data-cmd="bold" title="Bold"><strong>B</strong></button>
+        <button type="button" class="tool-btn" data-cmd="italic" title="Italic"><em>I</em></button>
+        <button type="button" class="tool-btn" data-cmd="removeFormat" title="Clear formatting">Tx</button>
+        <button type="button" id="toggle-images-btn" class="tool-btn" title="Toggle images">Images</button>
+        <button type="button" id="undo-btn" class="tool-btn" title="Undo">Undo</button>
+      </div>
+    </div>
+
+    <div id="status-bar" class="status-bar" role="status" aria-live="polite">
+      Ready. Click any text on the newspaper to edit before printing.
+    </div>
+  </header>
+
+  <main class="paper-wrapper">
+    <div
+      id="newspaper"
+      class="newspaper paper-letter cols-2 font-serif"
+      contenteditable="true"
+      spellcheck="true"
+    >
+      <div class="masthead" contenteditable="false">
+        <div class="masthead-meta">
+          <span id="edition-date">Weekend Edition</span>
+          <span id="edition-tag">Subscriber Print Copy</span>
+        </div>
+        <h1 id="masthead-title" contenteditable="true">THE DAILY DISPATCH</h1>
+      </div>
+
+      <article class="article-sheet">
+        <header class="article-header">
+          <h2 id="article-title" class="article-title">
+            Your Editable Substack Newspaper Layout
+          </h2>
+          <div class="article-byline">
+            <span id="article-author">By Author Name</span>
+            <span>•</span>
+            <time id="article-date">December 26, 2026</time>
+          </div>
+        </header>
+
+        <div id="article-body" class="article-body">
+          <p class="drop-cap">
+            Paste a Substack URL above (if your CORS proxy is configured) or click
+            <strong>Paste HTML/Text</strong> to drop in an essay. Every paragraph,
+            heading, and caption on this sheet is directly editable before you print
+            or export a PDF.
+          </p>
+          <p>
+            Use the toolbar to switch between 1, 2, or 3 broadsheet columns, toggle
+            embedded images, or adjust body font size so page breaks land cleanly.
+          </p>
+          <figure class="article-figure">
+            <img
+              src="https://placehold.co/900x420/f3efe6/222222?text=Article+Image+Preview"
+              alt="Placeholder article illustration"
+            />
+            <figcaption>Click any caption to edit or select the image and press Delete.</figcaption>
+          </figure>
+        </div>
+      </article>
+    </div>
+  </main>
+
+  <div id="paste-modal" class="modal no-print" hidden aria-modal="true" role="dialog" aria-labelledby="paste-modal-title">
+    <div class="modal-backdrop" data-close-modal></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="paste-modal-title">Paste Substack HTML or Text</h2>
+        <button type="button" id="close-modal-btn" class="btn btn-ghost" aria-label="Close modal">✕</button>
+      </div>
+      <div class="modal-body">
+        <label for="paste-input">Paste copied article content</label>
+        <textarea
+          id="paste-input"
+          rows="12"
+          placeholder="Paste HTML copied from DevTools/reader view or plain text from a newsletter..."
+        ></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="cancel-paste-btn" class="btn">Cancel</button>
+        <button type="button" id="apply-paste-btn" class="btn btn-accent">Format Into Newspaper</button>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
