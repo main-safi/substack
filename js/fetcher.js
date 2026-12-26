@@ -17,7 +17,10 @@ export function normalizeSubstackUrl(rawInput) {
     throw new Error("Only https:// Substack URLs are supported.");
   }
 
-  if (parsed.hostname.toLowerCase() === "substack.com" && parsed.pathname.startsWith("/home/post/")) {
+  if (
+    parsed.hostname.toLowerCase() === "substack.com" &&
+    parsed.pathname.startsWith("/home/post/")
+  ) {
     throw new Error(
       "Reader URLs (/home/post/...) are not direct article links. Open the post, copy its publication /p/... URL, or use Paste HTML/Text."
     );
@@ -62,7 +65,9 @@ export async function fetchSubstackHtml(rawUrl) {
   if (contentType.includes("application/json")) {
     const data = await res.json();
     if (data?.ok && !data?.html) {
-      throw new Error("Proxy is still returning the {\"ok\":true} test response.");
+      throw new Error(
+        'Proxy is still returning the {"ok":true} test handler. Redeploy substack-proxxy.'
+      );
     }
     return data?.html ?? "";
   }
