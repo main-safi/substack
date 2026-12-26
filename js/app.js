@@ -3,107 +3,125 @@
 
   const STORAGE_KEY = "substack_print_draft_v1";
 
-  const els = {
-    fetchForm: document.querySelector("#fetch-form"),
-    urlInput: document.querySelector("#substack-url"),
-    fetchBtn: document.querySelector("#fetch-btn"),
-    pasteModalBtn: document.querySelector("#paste-modal-btn"),
-    saveDraftBtn: document.querySelector("#save-draft-btn"),
-    resetBtn: document.querySelector("#reset-btn"),
-    downloadPdfBtn: document.querySelector("#download-pdf-btn"),
-    printBtn: document.querySelector("#print-btn"),
-
-    mastheadInput: document.querySelector("#masthead-input"),
-    columnSelect: document.querySelector("#column-select"),
-    fontSelect: document.querySelector("#font-select"),
-    paperSelect: document.querySelector("#paper-select"),
-    fontSizeRange: document.querySelector("#font-size-range"),
-    fontSizeValue: document.querySelector("#font-size-value"),
-    toggleImagesBtn: document.querySelector("#toggle-images-btn"),
-    undoBtn: document.querySelector("#undo-btn"),
-    statusBar: document.querySelector("#status-bar"),
-
-    newspaper: document.querySelector("#newspaper"),
-    mastheadTitle: document.querySelector("#masthead-title"),
-    articleTitle: document.querySelector("#article-title"),
-    articleAuthor: document.querySelector("#article-author"),
-    articleDate: document.querySelector("#article-date"),
-    articleBody: document.querySelector("#article-body"),
-
-    pasteModal: document.querySelector("#paste-modal"),
-    closeModalBtn: document.querySelector("#close-modal-btn"),
-    cancelPasteBtn: document.querySelector("#cancel-paste-btn"),
-    applyPasteBtn: document.querySelector("#apply-paste-btn"),
-    pasteInput: document.querySelector("#paste-input"),
-  };
-
+  let els = {};
   let imagesHidden = false;
   let initialSnapshot = null;
 
-  function setStatus(message, isError = false) {
+  function queryElements() {
+    return {
+      fetchForm: document.getElementById("fetch-form"),
+      urlInput: document.getElementById("substack-url"),
+      fetchBtn: document.getElementById("fetch-btn"),
+      pasteModalBtn: document.getElementById("paste-modal-btn"),
+      saveDraftBtn: document.getElementById("save-draft-btn"),
+      resetBtn: document.getElementById("reset-btn"),
+      downloadPdfBtn: document.getElementById("download-pdf-btn"),
+      printBtn: document.getElementById("print-btn"),
+
+      mastheadInput: document.getElementById("masthead-input"),
+      columnSelect: document.getElementById("column-select"),
+      fontSelect: document.getElementById("font-select"),
+      paperSelect: document.getElementById("paper-select"),
+      fontSizeRange: document.getElementById("font-size-range"),
+      fontSizeValue: document.getElementById("font-size-value"),
+      toggleImagesBtn: document.getElementById("toggle-images-btn"),
+      undoBtn: document.getElementById("undo-btn"),
+      statusBar: document.getElementById("status-bar"),
+
+      newspaper: document.getElementById("newspaper"),
+      mastheadTitle: document.getElementById("masthead-title"),
+      articleTitle: document.getElementById("article-title"),
+      articleAuthor: document.getElementById("article-author"),
+      articleDate: document.getElementById("article-date"),
+      articleBody: document.getElementById("article-body"),
+
+      pasteModal: document.getElementById("paste-modal"),
+      closeModalBtn: document.getElementById("close-modal-btn"),
+      cancelPasteBtn: document.getElementById("cancel-paste-btn"),
+      applyPasteBtn: document.getElementById("apply-paste-btn"),
+      pasteInput: document.getElementById("paste-input"),
+    };
+  }
+
+  function setStatus(message, isError) {
     if (!els.statusBar) return;
     els.statusBar.textContent = message;
     els.statusBar.dataset.state = isError ? "error" : "info";
   }
 
   function escapeHtml(value) {
-    return String(value ?? "")
-      .replaceAll("&", "&")
-      .replaceAll("<", "<")
-      .replaceAll(">", ">")
-      .replaceAll('"', """);
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&")
+      .replace(/</g, "<")
+      .replace(/>/g, ">")
+      .replace(/"/g, """);
   }
 
-  function getStorageApi() {
-    if (global.StorageModule && typeof global.StorageModule === "object") {
-      return global.StorageModule;
+  function storageSave(data) {
+    if (global.StorageModule && typeof global.StorageModule.save === "function") {
+      return global.StorageModule.save(data);
     }
-    return {
-      save(data) {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-        } catch {
-          // Ignore quota or private-mode errors
-        }
-      },
-      load() {
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          return raw ? JSON.parse(raw) : null;
-        } catch {
-          return null;
-        }
-      },
-      clear() {
-        try {
-          localStorage.removeItem(STORAGE_KEY);
-        } catch {
-          // Ignore errors
-        }
-      },
-    };
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function storageLoad() {
+    if (global.StorageModule && typeof global.StorageModule.load === "function") {
+      return global.StorageModule.load();
+    }
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function storageClear() {
+    if (global.StorageModule && typeof global.StorageModule.clear === "function") {
+      return global.StorageModule.clear();
+    }
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   function collectState() {
     return {
-      masthead: els.mastheadInput?.value ?? els.mastheadTitle?.textContent ?? "THE DAILY DISPATCH",
-      columns: els.columnSelect?.value ?? "2",
-      font: els.fontSelect?.value ?? "serif",
-      paper: els.paperSelect?.value ?? "letter",
-      fontSize: Number(els.fontSizeRange?.value ?? 16),
-      title: els.articleTitle?.textContent ?? "",
-      author: els.articleAuthor?.textContent ?? "",
-      date: els.articleDate?.textContent ?? "",
-      bodyHtml: els.articleBody?.innerHTML ?? "",
+      masthead:
+        (els.mastheadInput && els.mastheadInput.value) ||
+        (els.mastheadTitle && els.mastheadTitle.textContent) ||
+        "THE DAILY DISPATCH",
+      columns: (els.columnSelect && els.columnSelect.value) || "2",
+      font: (els.fontSelect && els.fontSelect.value) || "serif",
+      paper: (els.paperSelect && els.paperSelect.value) || "letter",
+      fontSize: Number((els.fontSizeRange && els.fontSizeRange.value) || 16),
+      title: (els.articleTitle && els.articleTitle.textContent) || "",
+      author: (els.articleAuthor && els.articleAuthor.textContent) || "",
+      date: (els.articleDate && els.articleDate.textContent) || "",
+      bodyHtml: (els.articleBody && els.articleBody.innerHTML) || "",
     };
   }
 
   function applyLayoutControls(state) {
-    if (!els.newspaper) return;
+    if (!els.newspaper || !state) return;
 
-    const cols = ["1", "2", "3"].includes(String(state.columns)) ? String(state.columns) : "2";
-    const font = ["serif", "classic", "sans"].includes(state.font) ? state.font : "serif";
-    const paper = ["letter", "a4"].includes(state.paper) ? state.paper : "letter";
+    const cols = ["1", "2", "3"].indexOf(String(state.columns)) !== -1
+      ? String(state.columns)
+      : "2";
+    const font = ["serif", "classic", "sans"].indexOf(state.font) !== -1
+      ? state.font
+      : "serif";
+    const paper = ["letter", "a4"].indexOf(state.paper) !== -1
+      ? state.paper
+      : "letter";
     const size = Math.min(20, Math.max(13, Number(state.fontSize) || 16));
 
     els.newspaper.classList.remove(
@@ -116,14 +134,14 @@
       "paper-letter",
       "paper-a4"
     );
-    els.newspaper.classList.add(`cols-${cols}`, `font-${font}`, `paper-${paper}`);
-    els.newspaper.style.fontSize = `${size}px`;
+    els.newspaper.classList.add("cols-" + cols, "font-" + font, "paper-" + paper);
+    els.newspaper.style.fontSize = size + "px";
 
     if (els.columnSelect) els.columnSelect.value = cols;
     if (els.fontSelect) els.fontSelect.value = font;
     if (els.paperSelect) els.paperSelect.value = paper;
     if (els.fontSizeRange) els.fontSizeRange.value = String(size);
-    if (els.fontSizeValue) els.fontSizeValue.textContent = `${size}px`;
+    if (els.fontSizeValue) els.fontSizeValue.textContent = size + "px";
 
     if (state.masthead) {
       if (els.mastheadInput) els.mastheadInput.value = state.masthead;
@@ -132,6 +150,7 @@
   }
 
   function applyArticleContent(article) {
+    if (!article) return;
     if (els.articleTitle && article.title) {
       els.articleTitle.textContent = article.title;
     }
@@ -151,7 +170,7 @@
       return global.Parser.parseArticle(html, sourceUrl);
     }
 
-    const doc = new DOMParser().parseFromString(html, "text/html");
+    const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
     if (sourceUrl) {
       const base = doc.createElement("base");
       base.href = sourceUrl;
@@ -159,60 +178,51 @@
     }
 
     if (typeof global.Readability === "function") {
-      const parsed = new global.Readability(doc).parse();
-      if (parsed?.content) {
-        return {
-          title: parsed.title || "Untitled Article",
-          author: parsed.byline || "By Author Name",
-          date: new Date().toLocaleDateString(undefined, {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          }),
-          bodyHtml: parsed.content,
-        };
-      }
+      try {
+        const parsed = new global.Readability(doc.cloneNode(true)).parse();
+        if (parsed && parsed.content) {
+          return {
+            title: parsed.title || "Untitled Article",
+            author: parsed.byline || "By Author Name",
+            date: new Date().toLocaleDateString(),
+            bodyHtml: parsed.content,
+          };
+        }
+      } catch (_) {}
     }
 
     const fallback = doc.querySelector("article") || doc.querySelector("main") || doc.body;
     return {
       title: doc.title || "Untitled Article",
       author: "By Author Name",
-      date: new Date().toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      }),
+      date: new Date().toLocaleDateString(),
       bodyHtml: fallback ? fallback.innerHTML : escapeHtml(html),
     };
   }
 
   async function runFetch() {
-    const rawUrl = els.urlInput?.value || "";
-
+    const rawUrl = (els.urlInput && els.urlInput.value) || "";
     try {
       if (!global.Fetcher || typeof global.Fetcher.fetchHtml !== "function") {
-        throw new Error(
-          "Fetcher did not load. Hard-reload the page or use Paste HTML/Text."
-        );
+        throw new Error("Fetcher did not load. Use Paste HTML/Text.");
       }
-
       const cleanUrl =
         typeof global.Fetcher.normalizeUrl === "function"
           ? global.Fetcher.normalizeUrl(rawUrl)
           : rawUrl.trim();
 
-      setStatus("Fetching article via proxy...");
+      setStatus("Fetching article via proxy...", false);
       if (els.fetchBtn) els.fetchBtn.disabled = true;
 
       const html = await global.Fetcher.fetchHtml(cleanUrl);
       const parsed = parseHtmlFallback(html, cleanUrl);
       applyArticleContent(parsed);
-      getStorageApi().save(collectState());
-      setStatus("Article loaded. Click any text to edit before printing.");
+      storageSave(collectState());
+      setStatus("Article loaded.", false);
     } catch (err) {
       setStatus(
-        `${err?.message || "Failed to fetch article."} Use Paste HTML/Text to continue.`,
+        (err && err.message ? err.message : "Failed to fetch article.") +
+          " Use Paste HTML/Text.",
         true
       );
     } finally {
@@ -220,28 +230,21 @@
     }
   }
 
-  function handleFetchSubmit(event) {
-    if (event) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-    runFetch();
-    return false;
-  }
-
   function openPasteModal() {
     if (!els.pasteModal) return;
     els.pasteModal.hidden = false;
-    els.pasteInput?.focus();
+    els.pasteModal.style.display = "flex";
+    if (els.pasteInput) els.pasteInput.focus();
   }
 
   function closePasteModal() {
     if (!els.pasteModal) return;
     els.pasteModal.hidden = true;
+    els.pasteModal.style.display = "none";
   }
 
   function handleApplyPaste() {
-    const raw = (els.pasteInput?.value || "").trim();
+    const raw = ((els.pasteInput && els.pasteInput.value) || "").trim();
     if (!raw) {
       setStatus("Paste HTML or article text first.", true);
       return;
@@ -249,39 +252,23 @@
 
     const looksLikeHtml = /<[a-z][\s\S]*>/i.test(raw);
     const parsed = looksLikeHtml
-      ? parseHtmlFallback(raw, els.urlInput?.value || "https://substack.com")
+      ? parseHtmlFallback(raw, (els.urlInput && els.urlInput.value) || "https://substack.com")
       : {
           title: "Pasted Newsletter Edition",
           author: "By Author Name",
-          date: new Date().toLocaleDateString(undefined, {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          }),
+          date: new Date().toLocaleDateString(),
           bodyHtml: raw
             .split(/\n{2,}/)
-            .map((p) => `<p>${escapeHtml(p.trim())}</p>`)
+            .map(function (p) {
+              return "<p>" + escapeHtml(p.trim()) + "</p>";
+            })
             .join(""),
         };
 
     applyArticleContent(parsed);
-    getStorageApi().save(collectState());
+    storageSave(collectState());
     closePasteModal();
-    setStatus("Pasted content formatted into newspaper layout.");
-  }
-
-  function handleSaveDraft() {
-    getStorageApi().save(collectState());
-    setStatus("Draft saved locally.");
-  }
-
-  function handleReset() {
-    getStorageApi().clear();
-    if (initialSnapshot) {
-      applyLayoutControls(initialSnapshot);
-      applyArticleContent(initialSnapshot);
-    }
-    setStatus("Reset to initial newspaper layout.");
+    setStatus("Pasted content formatted into newspaper layout.", false);
   }
 
   function handleExportPdf() {
@@ -289,9 +276,8 @@
       global.Exporter.exportPdf(els.newspaper, collectState());
       return;
     }
-
     if (typeof global.html2pdf === "function" && els.newspaper) {
-      const paperSize = els.paperSelect?.value === "a4" ? "a4" : "letter";
+      const paperSize = els.paperSelect && els.paperSelect.value === "a4" ? "a4" : "letter";
       global
         .html2pdf()
         .set({
@@ -305,81 +291,126 @@
         .save();
       return;
     }
-
     global.print();
   }
 
-  function handleFormatCommand(cmd) {
-    if (!cmd) return;
-    document.execCommand(cmd, false, null);
-    getStorageApi().save(collectState());
-  }
-
-  function handleToggleImages() {
-    if (!els.articleBody) return;
-    imagesHidden = !imagesHidden;
-    els.articleBody.querySelectorAll("img, figure").forEach((node) => {
-      node.style.display = imagesHidden ? "none" : "";
-    });
-    setStatus(imagesHidden ? "Images hidden for print." : "Images shown.");
-  }
-
   function bindEvents() {
-    els.fetchForm?.addEventListener("submit", handleFetchSubmit);
-    els.fetchBtn?.addEventListener("click", (event) => {
-      event.preventDefault();
-      runFetch();
-    });
+    if (els.fetchForm) {
+      els.fetchForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        runFetch();
+      });
+    }
+    if (els.fetchBtn) {
+      els.fetchBtn.addEventListener("click", function (e) {
+        e.preventDefault();
+        runFetch();
+      });
+    }
 
-    els.pasteModalBtn?.addEventListener("click", openPasteModal);
-    els.closeModalBtn?.addEventListener("click", closePasteModal);
-    els.cancelPasteBtn?.addEventListener("click", closePasteModal);
-    els.applyPasteBtn?.addEventListener("click", handleApplyPaste);
+    if (els.pasteModalBtn) els.pasteModalBtn.addEventListener("click", openPasteModal);
+    if (els.closeModalBtn) els.closeModalBtn.addEventListener("click", closePasteModal);
+    if (els.cancelPasteBtn) els.cancelPasteBtn.addEventListener("click", closePasteModal);
+    if (els.applyPasteBtn) els.applyPasteBtn.addEventListener("click", handleApplyPaste);
 
-    els.pasteModal?.addEventListener("click", (e) => {
-      if (e.target && e.target.hasAttribute("data-close-modal")) {
-        closePasteModal();
-      }
-    });
+    if (els.pasteModal) {
+      els.pasteModal.addEventListener("click", function (e) {
+        if (e.target && e.target.hasAttribute("data-close-modal")) {
+          closePasteModal();
+        }
+      });
+    }
 
-    els.saveDraftBtn?.addEventListener("click", handleSaveDraft);
-    els.resetBtn?.addEventListener("click", handleReset);
-    els.downloadPdfBtn?.addEventListener("click", handleExportPdf);
-    els.printBtn?.addEventListener("click", () => global.print());
+    if (els.saveDraftBtn) {
+      els.saveDraftBtn.addEventListener("click", function () {
+        storageSave(collectState());
+        setStatus("Draft saved locally.", false);
+      });
+    }
 
-    const syncLayout = () => {
+    if (els.resetBtn) {
+      els.resetBtn.addEventListener("click", function () {
+        storageClear();
+        if (initialSnapshot) {
+          applyLayoutControls(initialSnapshot);
+          applyArticleContent(initialSnapshot);
+        }
+        setStatus("Reset to initial newspaper layout.", false);
+      });
+    }
+
+    if (els.downloadPdfBtn) {
+      els.downloadPdfBtn.addEventListener("click", handleExportPdf);
+    }
+
+    if (els.printBtn) {
+      els.printBtn.addEventListener("click", function () {
+        global.print();
+      });
+    }
+
+    function syncLayout() {
       const state = collectState();
       applyLayoutControls(state);
-      getStorageApi().save(state);
-    };
+      storageSave(state);
+    }
 
-    els.mastheadInput?.addEventListener("input", syncLayout);
-    els.columnSelect?.addEventListener("change", syncLayout);
-    els.fontSelect?.addEventListener("change", syncLayout);
-    els.paperSelect?.addEventListener("change", syncLayout);
-    els.fontSizeRange?.addEventListener("input", syncLayout);
+    if (els.mastheadInput) els.mastheadInput.addEventListener("input", syncLayout);
+    if (els.columnSelect) els.columnSelect.addEventListener("change", syncLayout);
+    if (els.fontSelect) els.fontSelect.addEventListener("change", syncLayout);
+    if (els.paperSelect) els.paperSelect.addEventListener("change", syncLayout);
+    if (els.fontSizeRange) els.fontSizeRange.addEventListener("input", syncLayout);
 
-    document.querySelectorAll(".tool-btn[data-cmd]").forEach((btn) => {
-      btn.addEventListener("click", () => handleFormatCommand(btn.dataset.cmd));
+    document.querySelectorAll(".tool-btn[data-cmd]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        const cmd = btn.getAttribute("data-cmd");
+        if (global.Editor && typeof global.Editor.applyCommand === "function") {
+          global.Editor.applyCommand(cmd);
+        } else {
+          document.execCommand(cmd, false, null);
+        }
+        storageSave(collectState());
+      });
     });
 
-    els.toggleImagesBtn?.addEventListener("click", handleToggleImages);
-    els.undoBtn?.addEventListener("click", () => {
-      document.execCommand("undo", false, null);
-      getStorageApi().save(collectState());
-    });
+    if (els.toggleImagesBtn) {
+      els.toggleImagesBtn.addEventListener("click", function () {
+        imagesHidden = !imagesHidden;
+        if (global.Editor && typeof global.Editor.setImagesVisible === "function") {
+          global.Editor.setImagesVisible(!imagesHidden);
+        } else if (els.articleBody) {
+          els.articleBody.querySelectorAll("img, figure").forEach(function (node) {
+            node.style.display = imagesHidden ? "none" : "";
+          });
+        }
+        setStatus(imagesHidden ? "Images hidden for print." : "Images shown.", false);
+      });
+    }
 
-    els.newspaper?.addEventListener("input", () => {
-      if (els.mastheadInput && els.mastheadTitle) {
-        els.mastheadInput.value = els.mastheadTitle.textContent.trim();
-      }
-      getStorageApi().save(collectState());
-    });
+    if (els.undoBtn) {
+      els.undoBtn.addEventListener("click", function () {
+        document.execCommand("undo", false, null);
+        storageSave(collectState());
+      });
+    }
+
+    if (els.newspaper) {
+      els.newspaper.addEventListener("input", function () {
+        if (els.mastheadInput && els.mastheadTitle) {
+          els.mastheadInput.value = els.mastheadTitle.textContent.trim();
+        }
+        storageSave(collectState());
+      });
+    }
   }
 
   function init() {
+    els = queryElements();
+    closePasteModal();
     initialSnapshot = collectState();
-    const saved = getStorageApi().load();
+
+    const saved = storageLoad();
     if (saved) {
       applyLayoutControls(saved);
       applyArticleContent(saved);
@@ -388,13 +419,18 @@
     }
 
     if (global.Editor && typeof global.Editor.init === "function") {
-      global.Editor.init({
-        newspaper: els.newspaper,
-        onChange: () => getStorageApi().save(collectState()),
-      });
+      try {
+        global.Editor.init({
+          newspaper: els.newspaper,
+          onChange: function () {
+            storageSave(collectState());
+          },
+        });
+      } catch (_) {}
     }
 
     bindEvents();
+    setStatus("Ready. Click any text on the newspaper to edit before printing.", false);
   }
 
   if (document.readyState === "loading") {
